@@ -26,3 +26,12 @@ timestamp,host_os,scenario,product,cli_version,mean_ms,stddev_ms,min_ms,max_ms
 2026-12-04T05:26:09Z,Windows-AMD64,03_service_help,azclips,0.1.9,1561.04,659.02,1022.71,2968.81
 2026-12-04T05:26:09Z,Windows-AMD64,03_service_help,azure-cli,2.93.0,860.24,17.8,834.63,893.02
 2026-12-04T05:26:09Z,Windows-AMD64,03_service_help,aws-cli,2.42.1,1036.59,7.0,1025.08,1051.42
+2026-12-04T05:48:21Z,Windows-AMD64,01_version_check,azclips,0.1.9,793.45,97.45,686.44,987.7
+2026-12-04T05:48:21Z,Windows-AMD64,01_version_check,azure-cli,2.93.0,446.75,7.21,435.04,456.72
+2026-12-04T05:48:21Z,Windows-AMD64,01_version_check,aws-cli,2.42.1,602.47,6.84,592.92,614.99
+2026-12-04T05:48:21Z,Windows-AMD64,02_root_help,azclips,0.1.9,1342.34,73.9,1149.19,1413.75
+2026-12-04T05:48:21Z,Windows-AMD64,02_root_help,azure-cli,2.93.0,300.17,7.83,290.02,313.69
+2026-12-04T05:48:21Z,Windows-AMD64,02_root_help,aws-cli,2.42.1,803.89,49.12,771.94,939.67
+2026-12-04T05:48:21Z,Windows-AMD64,03_service_help,azclips,0.1.9,1217.41,27.5,1176.8,1267.11
+2026-12-04T05:48:21Z,Windows-AMD64,03_service_help,azure-cli,2.93.0,999.2,20.04,963.99,1024.2
+2026-12-04T05:48:21Z,Windows-AMD64,03_service_help,aws-cli,2.42.1,1141.38,28.72,1107.77,1185.16
