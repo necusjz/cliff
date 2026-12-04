@@ -29,11 +29,11 @@ VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?")
 
 ISOLATED_ENV = {
     # disable aws cli pager so output never goes to less
-    "AWS_PAGER": "",
+    # "AWS_PAGER": "",
     # stop azure cli telemetry upload to avoid extra startup io
-    "AZURE_CORE_COLLECT_TELEMETRY": "false",
+    # "AZURE_CORE_COLLECT_TELEMETRY": "false",
     # disable ansi colors so terminal detection does not affect timing
-    "NO_COLOR": "1",
+    # "NO_COLOR": "1",
 }
 
 
