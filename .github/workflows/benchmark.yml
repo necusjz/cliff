@@ -20,7 +20,10 @@ env:
 
 jobs:
   benchmark:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
 
     steps:
       - name: Checkout repository
@@ -37,24 +40,22 @@ jobs:
 
       - name: Install hyperfine
         run: |
-          deb="hyperfine_${HYPERFINE_VERSION}_amd64.deb"
-          curl -fsSLO "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/${deb}"
-          sudo dpkg -i "${deb}"
-          rm "${deb}"
+          $name = "hyperfine-v$env:HYPERFINE_VERSION-x86_64-pc-windows-msvc"
+          $dest = Join-Path $env:RUNNER_TEMP "hyperfine"
+          Invoke-WebRequest "https://github.com/sharkdp/hyperfine/releases/download/v$env:HYPERFINE_VERSION/$name.zip" -OutFile "$dest.zip"
+          Expand-Archive "$dest.zip" -DestinationPath $dest
+          Join-Path $dest $name | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: Install azclips
-        env:
-          # authenticated github api calls avoid anonymous rate limit
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # installs to ~/.local/share/azcli/az to match _config.yml
-        run: curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh | bash
+        # installs to %LOCALAPPDATA%\Programs\azcli\az.exe to match _config.yml
+        run: Invoke-RestMethod https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.ps1 | Invoke-Expression
 
-      # azure-cli and aws-cli come preinstalled on ubuntu-24.04 runner
+      # azure-cli and aws-cli come preinstalled on windows runner
       - name: Verify installed CLIs
         run: |
           hyperfine --version
-          "$HOME/.local/share/azcli/az" --version
-          az --version | head -n 1
+          & "$env:LOCALAPPDATA\Programs\azcli\az.exe" --version
+          az --version | Select-Object -First 1
           aws --version
 
       - name: Run benchmark
@@ -64,7 +65,8 @@ jobs:
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/benchmark_results.csv
-          git diff --cached --quiet && exit 0
+          git add data/benchmark_result.csv
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { exit 0 }
           git commit -m "chore(data): update cli benchmark results [skip ci]"
           git push

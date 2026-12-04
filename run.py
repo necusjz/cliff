@@ -8,6 +8,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
@@ -18,7 +19,7 @@ import yaml
 
 ROOT_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT_DIR / "_config.yml"
-CSV_PATH = ROOT_DIR / "data" / "benchmark_results.csv"
+CSV_PATH = ROOT_DIR / "data" / "benchmark_result.csv"
 
 DEFAULT_WARMUP = 3
 DEFAULT_MIN_RUNS = 10
@@ -66,7 +67,7 @@ def build_env() -> dict[str, str]:
 
 
 def resolve_bin(bin_str: str) -> str | None:
-    return shutil.which(os.path.expanduser(bin_str))
+    return shutil.which(os.path.normpath(os.path.expanduser(bin_str)))
 
 
 def detect_version(bin_path: str, env: dict[str, str]) -> str:
@@ -188,6 +189,8 @@ def append_csv(records: list[Record], path: Path) -> None:
 
 
 def main() -> None:
+    # windows console defaults to legacy codepage which cannot print emoji
+    sys.stdout.reconfigure(encoding="utf-8")
     config = load_config(CONFIG_PATH)
     env = build_env()
 
