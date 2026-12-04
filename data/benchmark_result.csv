@@ -1,1 +1,17 @@
 timestamp,host_os,scenario,product,cli_version,mean_ms,stddev_ms,min_ms,max_ms
+2026-12-04T07:08:41Z,Linux-x86_64,01_version_check,azclips,0.1.9,172.72,5.97,159.7,182.67
+2026-12-04T07:08:41Z,Linux-x86_64,01_version_check,azure-cli,2.93.0,125.71,1.15,123.93,128.54
+2026-12-04T07:08:41Z,Linux-x86_64,01_version_check,aws-cli,2.42.5,366.63,2.95,363.39,373.24
+2026-12-04T07:08:41Z,Linux-x86_64,01_version_check,gcloud-cli,594.0.1,317.03,4.62,311.81,323.05
+2026-12-04T07:08:41Z,Linux-x86_64,02_root_help,azclips,0.1.9,412.57,12.69,401.02,445.41
+2026-12-04T07:08:41Z,Linux-x86_64,02_root_help,azure-cli,2.93.0,82.73,0.91,80.99,84.58
+2026-12-04T07:08:41Z,Linux-x86_64,02_root_help,aws-cli,2.42.5,467.46,4.09,460.24,472.81
+2026-12-04T07:08:41Z,Linux-x86_64,02_root_help,gcloud-cli,594.0.1,681.26,10.64,668.3,697.39
+2026-12-04T07:08:41Z,Linux-x86_64,03_service_help,azclips,0.1.9,341.93,5.7,327.98,350.99
+2026-12-04T07:08:41Z,Linux-x86_64,03_service_help,azure-cli,2.93.0,350.55,2.93,346.55,355.95
+2026-12-04T07:08:41Z,Linux-x86_64,03_service_help,aws-cli,2.42.5,688.62,5.9,680.54,696.73
+2026-12-04T07:08:41Z,Linux-x86_64,03_service_help,gcloud-cli,594.0.1,489.44,4.25,481.26,496.05
+2026-12-04T07:08:41Z,Linux-x86_64,04_leaf_help,azclips,0.1.9,352.97,9.52,337.28,363.32
+2026-12-04T07:08:41Z,Linux-x86_64,04_leaf_help,azure-cli,2.93.0,385.55,5.04,378.23,397.4
+2026-12-04T07:08:41Z,Linux-x86_64,04_leaf_help,aws-cli,2.42.5,1176.07,14.78,1151.14,1191.81
+2026-12-04T07:08:41Z,Linux-x86_64,04_leaf_help,gcloud-cli,594.0.1,1244.28,11.77,1227.15,1262.73
