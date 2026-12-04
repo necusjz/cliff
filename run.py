@@ -27,15 +27,6 @@ VERSION_TIMEOUT_SECONDS = 60
 UNKNOWN_VERSION = "unknown"
 VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?")
 
-ISOLATED_ENV = {
-    # disable aws cli pager so output never goes to less
-    "AWS_PAGER": "",
-    # stop azure cli telemetry upload to avoid extra startup io
-    "AZURE_CORE_COLLECT_TELEMETRY": "false",
-    # disable ansi colors so terminal detection does not affect timing
-    "NO_COLOR": "1",
-}
-
 
 @dataclass(frozen=True)
 class Product:
@@ -62,8 +53,12 @@ def load_config(path: Path) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
-def build_env() -> dict[str, str]:
-    return {**os.environ, **ISOLATED_ENV}
+def build_env(config: dict[str, Any]) -> dict[str, str]:
+    """merge shared and per-product env from config on top of os env"""
+    overrides = dict((config.get("settings") or {}).get("env") or {})
+    for product_cfg in config["products"].values():
+        overrides.update(product_cfg.get("env") or {})
+    return {**os.environ, **{key: str(value) for key, value in overrides.items()}}
 
 
 def resolve_bin(bin_str: str) -> str | None:
@@ -192,7 +187,7 @@ def main() -> None:
     # windows console defaults to legacy codepage which cannot print emoji
     sys.stdout.reconfigure(encoding="utf-8")
     config = load_config(CONFIG_PATH)
-    env = build_env()
+    env = build_env(config)
 
     products = discover_products(config["products"], env)
     if not products:

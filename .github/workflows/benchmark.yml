@@ -44,15 +44,19 @@ jobs:
 
       - name: Install azclips
         # installs to ~/.local/share/azcli/az to match _config.yml
-        run: curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh | bash
+        # azclips has no env var for telemetry so disable it via config file
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh | bash
+          "$HOME/.local/share/azcli/az" config set --key telemetry.enabled --value false
 
-      # azure-cli and aws-cli come preinstalled on ubuntu runner
+      # cloud clis come preinstalled on ubuntu runner
       - name: Verify installed CLIs
         run: |
           hyperfine --version
           "$HOME/.local/share/azcli/az" --version
           az --version | head -n 1
           aws --version
+          gcloud --version | head -n 1
 
       - name: Run benchmark
         run: python run.py
