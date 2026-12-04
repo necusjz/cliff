@@ -36,6 +36,12 @@ class Product:
 
 
 @dataclass(frozen=True)
+class Command:
+    product: str
+    line: str
+
+
+@dataclass(frozen=True)
 class Record:
     timestamp: str
     host_os: str
@@ -95,17 +101,20 @@ def discover_products(products_cfg: dict[str, Any], env: dict[str, str]) -> dict
     return products
 
 
-def build_commands(scenario: dict[str, Any], products: dict[str, Product]) -> list[tuple[str, str]]:
+def build_commands(scenario: dict[str, Any], products: dict[str, Product]) -> list[Command]:
     args = scenario["args"]
     return [
-        (name, f"{shlex.quote(product.bin_path)} {args[name]}")
+        Command(
+            product=name,
+            line=f"{shlex.quote(product.bin_path)} {args[name]}",
+        )
         for name, product in products.items()
         if args.get(name)
     ]
 
 
 def run_hyperfine(
-    commands: list[tuple[str, str]],
+    commands: list[Command],
     settings: dict[str, Any],
     export_path: Path,
     env: dict[str, str],
@@ -114,23 +123,22 @@ def run_hyperfine(
         "hyperfine",
         "--shell=none",
         "--style", "basic",
+        "--metrics", "time_wall_clock",
         "--warmup", str(settings.get("warmup", DEFAULT_WARMUP)),
         "--min-runs", str(settings.get("min_runs", DEFAULT_MIN_RUNS)),
         "--export-json", str(export_path),
     ]
-    for name, command in commands:
-        cmd.extend(["-n", name, command])
+    for command in commands:
+        cmd.extend(["-n", command.product, command.line])
 
     subprocess.run(cmd, env=env, check=True)
     with export_path.open(encoding="utf-8") as f:
         return json.load(f)["results"]
 
 
-def parse_result(result: dict[str, Any]) -> tuple[str, dict[str, float]]:
-    """return name and wall-clock stats in seconds for hyperfine 1.x and 2.x schemas"""
-    name = result.get("name") or result["command"]
-    stats = result.get("summary", {}).get("time_wall_clock", result)
-    return name, stats
+def parse_stats(result: dict[str, Any]) -> dict[str, float]:
+    """return wall-clock stats in seconds for hyperfine 1.x and 2.x schemas"""
+    return result.get("summary", {}).get("time_wall_clock", result)
 
 
 def to_ms(seconds: float | None) -> float:
@@ -157,14 +165,16 @@ def run_scenarios(
             print(f"\n🚀 Running [{scenario_id}] ...")
             export_path = Path(tmp_dir) / f"hf_{scenario_id}.json"
 
-            for result in run_hyperfine(commands, settings, export_path, env):
-                name, stats = parse_result(result)
+            results = run_hyperfine(commands, settings, export_path, env)
+            # hyperfine keeps results in same order as commands
+            for command, result in zip(commands, results, strict=True):
+                stats = parse_stats(result)
                 records.append(Record(
                     timestamp=timestamp,
                     host_os=host_os,
                     scenario=scenario_id,
-                    product=name,
-                    cli_version=products[name].version,
+                    product=command.product,
+                    cli_version=products[command.product].version,
                     mean_ms=to_ms(stats["mean"]),
                     stddev_ms=to_ms(stats.get("stddev")),
                     min_ms=to_ms(stats["min"]),
@@ -185,7 +195,7 @@ def append_csv(records: list[Record], path: Path) -> None:
 
 def main() -> None:
     # windows console defaults to legacy codepage which cannot print emoji
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     config = load_config(CONFIG_PATH)
     env = build_env(config)
 
