@@ -50,6 +50,22 @@ jobs:
         # installs to %LOCALAPPDATA%\Programs\azcli\az.exe to match _config.yml
         run: Invoke-RestMethod https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.ps1 | Invoke-Expression
 
+      # runner image disables defender so restore real-time scanning like real user machines
+      - name: Enable Windows Defender
+        run: |
+          Remove-MpPreference -ExclusionPath "C:\", "D:\"
+          Set-MpPreference `
+            -DisableRealtimeMonitoring $false `
+            -DisableBehaviorMonitoring $false `
+            -DisableIOAVProtection $false `
+            -DisableScriptScanning $false `
+            -DisableArchiveScanning $false
+          # give defender service time to apply new preferences
+          Start-Sleep -Seconds 10
+          $status = Get-MpComputerStatus
+          $status | Format-List AMRunningMode, RealTimeProtectionEnabled, OnAccessProtectionEnabled, BehaviorMonitorEnabled
+          if (-not $status.RealTimeProtectionEnabled) { throw "defender real-time protection is not active" }
+
       # azure-cli and aws-cli come preinstalled on windows runner
       - name: Verify installed CLIs
         run: |
