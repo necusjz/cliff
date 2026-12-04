@@ -1,0 +1,32 @@
+settings:
+  warmup: 3
+  min_runs: 10
+
+products:
+  azclips:
+    bin: "~/.local/share/azcli/az"
+
+  azure-cli:
+    bin: "az"
+  
+  aws-cli:
+    bin: "aws"
+
+scenarios:
+  - id: "01_version_check"
+    args:
+      azclips: "version"
+      azure-cli: "version"
+      aws-cli: "--version"
+
+  - id: "02_root_help"
+    args:
+      azclips: "--help"
+      azure-cli: "--help"
+      aws-cli: "help"
+
+  - id: "03_service_help"
+    args:
+      azclips: "vm --help"
+      azure-cli: "vm --help"
+      aws-cli: "ec2 help"

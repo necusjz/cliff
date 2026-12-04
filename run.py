@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+import csv
+import json
+import os
+import platform
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+from dataclasses import asdict, dataclass, fields
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT_DIR = Path(__file__).resolve().parent
+CONFIG_PATH = ROOT_DIR / "_config.yml"
+CSV_PATH = ROOT_DIR / "data" / "benchmark_results.csv"
+
+DEFAULT_WARMUP = 3
+DEFAULT_MIN_RUNS = 10
+VERSION_TIMEOUT_SECONDS = 60
+UNKNOWN_VERSION = "unknown"
+VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?")
+
+ISOLATED_ENV = {
+    # disable aws cli pager so output never goes to less
+    "AWS_PAGER": "",
+    # stop azure cli telemetry upload to avoid extra startup io
+    "AZURE_CORE_COLLECT_TELEMETRY": "false",
+    # disable ansi colors so terminal detection does not affect timing
+    "NO_COLOR": "1",
+}
+
+
+@dataclass(frozen=True)
+class Product:
+    name: str
+    bin_path: str
+    version: str
+
+
+@dataclass(frozen=True)
+class Record:
+    timestamp: str
+    host_os: str
+    scenario: str
+    product: str
+    cli_version: str
+    mean_ms: float
+    stddev_ms: float
+    min_ms: float
+    max_ms: float
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def build_env() -> dict[str, str]:
+    return {**os.environ, **ISOLATED_ENV}
+
+
+def resolve_bin(bin_str: str) -> str | None:
+    return shutil.which(os.path.expanduser(bin_str))
+
+
+def detect_version(bin_path: str, env: dict[str, str]) -> str:
+    try:
+        result = subprocess.run(
+            [bin_path, "--version"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=VERSION_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return UNKNOWN_VERSION
+
+    match = VERSION_PATTERN.search(result.stdout + result.stderr)
+    return match.group(0) if match else UNKNOWN_VERSION
+
+
+def discover_products(products_cfg: dict[str, Any], env: dict[str, str]) -> dict[str, Product]:
+    """return products whose binaries are installed on host"""
+    products = {}
+    for name, cfg in products_cfg.items():
+        bin_path = resolve_bin(cfg["bin"])
+        if not bin_path:
+            print(f"⚠️  Skip {name}: '{cfg['bin']}' not found")
+            continue
+        product = Product(name, bin_path, detect_version(bin_path, env))
+        products[name] = product
+        print(f"📦 Active Product: {name} (v{product.version}) -> {bin_path}")
+    return products
+
+
+def build_commands(scenario: dict[str, Any], products: dict[str, Product]) -> list[tuple[str, str]]:
+    args = scenario["args"]
+    return [
+        (name, f"{shlex.quote(product.bin_path)} {args[name]}")
+        for name, product in products.items()
+        if args.get(name)
+    ]
+
+
+def run_hyperfine(
+    commands: list[tuple[str, str]],
+    settings: dict[str, Any],
+    export_path: Path,
+    env: dict[str, str],
+) -> list[dict[str, Any]]:
+    cmd = [
+        "hyperfine",
+        "--shell=none",
+        "--style", "basic",
+        "--warmup", str(settings.get("warmup", DEFAULT_WARMUP)),
+        "--min-runs", str(settings.get("min_runs", DEFAULT_MIN_RUNS)),
+        "--export-json", str(export_path),
+    ]
+    for name, command in commands:
+        cmd.extend(["-n", name, command])
+
+    subprocess.run(cmd, env=env, check=True)
+    with export_path.open(encoding="utf-8") as f:
+        return json.load(f)["results"]
+
+
+def parse_result(result: dict[str, Any]) -> tuple[str, dict[str, float]]:
+    """return name and wall-clock stats in seconds for hyperfine 1.x and 2.x schemas"""
+    name = result.get("name") or result["command"]
+    stats = result.get("summary", {}).get("time_wall_clock", result)
+    return name, stats
+
+
+def to_ms(seconds: float | None) -> float:
+    return round((seconds or 0) * 1000, 2)
+
+
+def run_scenarios(
+    config: dict[str, Any],
+    products: dict[str, Product],
+    env: dict[str, str],
+) -> list[Record]:
+    settings = config.get("settings") or {}
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    host_os = f"{platform.system()}-{platform.machine()}"
+    records = []
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        for scenario in config["scenarios"]:
+            commands = build_commands(scenario, products)
+            if not commands:
+                continue
+
+            scenario_id = scenario["id"]
+            print(f"\n🚀 Running [{scenario_id}] ...")
+            export_path = Path(tmp_dir) / f"hf_{scenario_id}.json"
+
+            for result in run_hyperfine(commands, settings, export_path, env):
+                name, stats = parse_result(result)
+                records.append(Record(
+                    timestamp=timestamp,
+                    host_os=host_os,
+                    scenario=scenario_id,
+                    product=name,
+                    cli_version=products[name].version,
+                    mean_ms=to_ms(stats["mean"]),
+                    stddev_ms=to_ms(stats.get("stddev")),
+                    min_ms=to_ms(stats["min"]),
+                    max_ms=to_ms(stats["max"]),
+                ))
+    return records
+
+
+def append_csv(records: list[Record], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_header = not path.is_file()
+    with path.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=[field.name for field in fields(Record)])
+        if write_header:
+            writer.writeheader()
+        writer.writerows(asdict(record) for record in records)
+
+
+def main() -> None:
+    config = load_config(CONFIG_PATH)
+    env = build_env()
+
+    products = discover_products(config["products"], env)
+    if not products:
+        raise SystemExit("❌ No installed products found, abort.")
+
+    records = run_scenarios(config, products, env)
+    if not records:
+        raise SystemExit("❌ No benchmark results collected.")
+
+    append_csv(records, CSV_PATH)
+    print(f"\n✅ Benchmark completed! Appended {len(records)} rows to {CSV_PATH}")
+
+
+if __name__ == "__main__":
+    main()

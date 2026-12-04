@@ -1,0 +1,70 @@
+name: Cloud CLI Benchmark
+
+on:
+  workflow_dispatch:
+  schedule:
+    # every day 09:30 et
+    - cron: "30 9 * * *"
+      timezone: "America/New_York"
+
+permissions:
+  contents: write
+
+# avoid parallel runs racing on csv commit
+concurrency:
+  group: benchmark
+  cancel-in-progress: false
+
+env:
+  HYPERFINE_VERSION: "2.0.0"
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install hyperfine
+        run: |
+          deb="hyperfine_${HYPERFINE_VERSION}_amd64.deb"
+          curl -fsSLO "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/${deb}"
+          sudo dpkg -i "${deb}"
+          rm "${deb}"
+
+      - name: Install azclips
+        env:
+          # authenticated github api calls avoid anonymous rate limit
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # installs to ~/.local/share/azcli/az to match _config.yml
+        run: curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh | bash
+
+      # azure-cli and aws-cli come preinstalled on ubuntu-24.04 runner
+      - name: Verify installed CLIs
+        run: |
+          hyperfine --version
+          "$HOME/.local/share/azcli/az" --version
+          az --version | head -n 1
+          aws --version
+
+      - name: Run benchmark
+        run: python run.py
+
+      - name: Commit and push results
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/benchmark_results.csv
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(data): update cli benchmark results [skip ci]"
+          git push
