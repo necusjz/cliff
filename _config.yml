@@ -4,7 +4,7 @@ settings:
 
 products:
   azclips:
-    bin: "~/AppData/Local/Programs/azcli/az.exe"
+    bin: "~/.local/share/azcli/az"
 
   azure-cli:
     bin: "az"
