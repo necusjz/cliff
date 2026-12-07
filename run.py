@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
@@ -183,6 +185,22 @@ def average_ms(stats_list: list[dict[str, float]], key: str) -> float:
     return round(statistics.fmean(stats.get(key) or 0 for stats in stats_list) * 1000, 2)
 
 
+@contextmanager
+def log_group(title: str) -> Iterator[None]:
+    """print title after blank line and fold output into group on github actions"""
+    # single space survives log viewers that hide empty lines
+    print(" ")
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        print(title)
+        yield
+        return
+    print(f"::group::{title}")
+    try:
+        yield
+    finally:
+        print("::endgroup::")
+
+
 def run_scenarios(
     config: dict[str, Any],
     products: dict[str, Product],
@@ -199,10 +217,10 @@ def run_scenarios(
             if not scenario.commands:
                 continue
 
-            print(f"\n🚀 Running [{scenario.id}] ...")
             export_path = Path(tmp_dir) / f"hf_{scenario.id}.json"
+            with log_group(f"🚀 Running [{scenario.id}] ..."):
+                results = run_hyperfine(scenario, settings, export_path, env)
 
-            results = run_hyperfine(scenario, settings, export_path, env)
             stats_by_product = defaultdict(list)
             # hyperfine keeps results in same order as commands
             for command, result in zip(scenario.commands, results, strict=True):
