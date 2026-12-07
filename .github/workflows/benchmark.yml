@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
   schedule:
     # every day 09:30 et
-    - cron: "30 9 * * *"
-      timezone: "America/New_York"
+    # cron: "30 9 * * *"
+    # timezone: "America/New_York"
+    - cron: "0 */2 * * *"
 
 permissions:
   contents: write
