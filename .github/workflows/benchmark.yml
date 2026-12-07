@@ -6,7 +6,7 @@ on:
     # every day 09:30 et
     # cron: "30 9 * * *"
     # timezone: "America/New_York"
-    - cron: "0 */2 * * *"
+    - cron: "30 * * * *"
 
 permissions:
   contents: write
