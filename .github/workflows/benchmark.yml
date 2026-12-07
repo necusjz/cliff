@@ -44,9 +44,14 @@ jobs:
 
       - name: Install azclips
         # installs to ~/.local/share/azcli/az to match _config.yml
+        # download via authenticated gh since anonymous api hits rate limit on shared runners
         # azclips has no env var for telemetry so disable it via config file
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh | bash
+          gh release download --repo Azure/azclips --pattern 'azcli-[0-9]*-linux-x64.tar.gz' --dir "$RUNNER_TEMP"
+          curl -fsSL https://raw.githubusercontent.com/Azure/azclips/main/install/azcli-install.sh \
+            | bash -s -- --archive "$RUNNER_TEMP"/azcli-*-linux-x64.tar.gz
           "$HOME/.local/share/azcli/az" config set --key telemetry.enabled --value false
 
       # cloud clis come preinstalled on ubuntu runner
