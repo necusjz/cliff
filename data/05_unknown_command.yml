@@ -1,11 +1,16 @@
 # file name without extension becomes scenario id and files run in name order
-# args per product is one command or a list whose results are averaged
+# args per product is a list of commands whose results are averaged
 
 # misspelled service name exits non-zero by design
 ignore_failure: true
 args:
-  azclips: "vmm"
-  azure-cli: "vmm"
-  azure-cli-2.82.0: "vmm"
-  aws-cli: "ec22"
-  gcloud-cli: "computee"
+  azclips:
+    - "vmm"
+  azure-cli:
+    - "vmm"
+  azure-cli-2.82.0:
+    - "vmm"
+  aws-cli:
+    - "ec22"
+  gcloud-cli:
+    - "computee"

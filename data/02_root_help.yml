@@ -1,9 +1,14 @@
 # file name without extension becomes scenario id and files run in name order
-# args per product is one command or a list whose results are averaged
+# args per product is a list of commands whose results are averaged
 
 args:
-  azclips: "--help"
-  azure-cli: "--help"
-  azure-cli-2.82.0: "--help"
-  aws-cli: "help"
-  gcloud-cli: "--help"
+  azclips:
+    - "--help"
+  azure-cli:
+    - "--help"
+  azure-cli-2.82.0:
+    - "--help"
+  aws-cli:
+    - "help"
+  gcloud-cli:
+    - "--help"
