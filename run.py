@@ -7,9 +7,11 @@ import platform
 import re
 import shlex
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
+from collections import defaultdict
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +41,13 @@ class Product:
 class Command:
     product: str
     line: str
+
+
+@dataclass(frozen=True)
+class Scenario:
+    id: str
+    commands: list[Command]
+    ignore_failure: bool
 
 
 @dataclass(frozen=True)
@@ -101,20 +110,31 @@ def discover_products(products_cfg: dict[str, Any], env: dict[str, str]) -> dict
     return products
 
 
-def build_commands(scenario: dict[str, Any], products: dict[str, Product]) -> list[Command]:
-    args = scenario["args"]
-    return [
+def as_list(value: str | list[str] | None) -> list[str]:
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def build_scenario(scenario_cfg: dict[str, Any], products: dict[str, Product]) -> Scenario:
+    args = scenario_cfg["args"]
+    commands = [
         Command(
             product=name,
-            line=f"{shlex.quote(product.bin_path)} {args[name]}",
+            line=f"{shlex.quote(product.bin_path)} {arg}",
         )
         for name, product in products.items()
-        if args.get(name)
+        for arg in as_list(args.get(name))
     ]
+    return Scenario(
+        id=scenario_cfg["id"],
+        commands=commands,
+        ignore_failure=bool(scenario_cfg.get("ignore_failure")),
+    )
 
 
 def run_hyperfine(
-    commands: list[Command],
+    scenario: Scenario,
     settings: dict[str, Any],
     export_path: Path,
     env: dict[str, str],
@@ -128,7 +148,9 @@ def run_hyperfine(
         "--min-runs", str(settings.get("min_runs", DEFAULT_MIN_RUNS)),
         "--export-json", str(export_path),
     ]
-    for command in commands:
+    if scenario.ignore_failure:
+        cmd.append("--ignore-failure")
+    for command in scenario.commands:
         cmd.extend(["-n", command.product, command.line])
 
     subprocess.run(cmd, env=env, check=True)
@@ -141,8 +163,9 @@ def parse_stats(result: dict[str, Any]) -> dict[str, float]:
     return result.get("summary", {}).get("time_wall_clock", result)
 
 
-def to_ms(seconds: float | None) -> float:
-    return round((seconds or 0) * 1000, 2)
+def average_ms(stats_list: list[dict[str, float]], key: str) -> float:
+    """average one stat across commands and convert seconds to ms"""
+    return round(statistics.fmean(stats.get(key) or 0 for stats in stats_list) * 1000, 2)
 
 
 def run_scenarios(
@@ -156,29 +179,31 @@ def run_scenarios(
     records = []
 
     with tempfile.TemporaryDirectory() as tmp_dir:
-        for scenario in config["scenarios"]:
-            commands = build_commands(scenario, products)
-            if not commands:
+        for scenario_cfg in config["scenarios"]:
+            scenario = build_scenario(scenario_cfg, products)
+            if not scenario.commands:
                 continue
 
-            scenario_id = scenario["id"]
-            print(f"\n🚀 Running [{scenario_id}] ...")
-            export_path = Path(tmp_dir) / f"hf_{scenario_id}.json"
+            print(f"\n🚀 Running [{scenario.id}] ...")
+            export_path = Path(tmp_dir) / f"hf_{scenario.id}.json"
 
-            results = run_hyperfine(commands, settings, export_path, env)
+            results = run_hyperfine(scenario, settings, export_path, env)
+            stats_by_product = defaultdict(list)
             # hyperfine keeps results in same order as commands
-            for command, result in zip(commands, results, strict=True):
-                stats = parse_stats(result)
+            for command, result in zip(scenario.commands, results, strict=True):
+                stats_by_product[command.product].append(parse_stats(result))
+
+            for product, stats_list in stats_by_product.items():
                 records.append(Record(
                     timestamp=timestamp,
                     host_os=host_os,
-                    scenario=scenario_id,
-                    product=command.product,
-                    cli_version=products[command.product].version,
-                    mean_ms=to_ms(stats["mean"]),
-                    stddev_ms=to_ms(stats.get("stddev")),
-                    min_ms=to_ms(stats["min"]),
-                    max_ms=to_ms(stats["max"]),
+                    scenario=scenario.id,
+                    product=product,
+                    cli_version=products[product].version,
+                    mean_ms=average_ms(stats_list, "mean"),
+                    stddev_ms=average_ms(stats_list, "stddev"),
+                    min_ms=average_ms(stats_list, "min"),
+                    max_ms=average_ms(stats_list, "max"),
                 ))
     return records
 
