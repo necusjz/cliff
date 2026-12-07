@@ -25,6 +25,9 @@ CSV_PATH = ROOT_DIR / "data" / "benchmark_result.csv"
 
 DEFAULT_WARMUP = 3
 DEFAULT_MIN_RUNS = 10
+# spawn binaries directly unless scenario needs shell features
+DEFAULT_SHELL = "none"
+BIN_PLACEHOLDER = "{bin}"
 VERSION_TIMEOUT_SECONDS = 60
 UNKNOWN_VERSION = "unknown"
 VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?")
@@ -48,6 +51,7 @@ class Scenario:
     id: str
     commands: list[Command]
     ignore_failure: bool
+    shell: str
 
 
 @dataclass(frozen=True)
@@ -116,13 +120,17 @@ def as_list(value: str | list[str] | None) -> list[str]:
     return [value] if isinstance(value, str) else list(value)
 
 
+def build_line(bin_path: str, arg: str) -> str:
+    quoted_bin = shlex.quote(bin_path)
+    if BIN_PLACEHOLDER in arg:
+        return arg.replace(BIN_PLACEHOLDER, quoted_bin)
+    return f"{quoted_bin} {arg}"
+
+
 def build_scenario(scenario_cfg: dict[str, Any], products: dict[str, Product]) -> Scenario:
     args = scenario_cfg["args"]
     commands = [
-        Command(
-            product=name,
-            line=f"{shlex.quote(product.bin_path)} {arg}",
-        )
+        Command(product=name, line=build_line(product.bin_path, arg))
         for name, product in products.items()
         for arg in as_list(args.get(name))
     ]
@@ -130,6 +138,7 @@ def build_scenario(scenario_cfg: dict[str, Any], products: dict[str, Product]) -
         id=scenario_cfg["id"],
         commands=commands,
         ignore_failure=bool(scenario_cfg.get("ignore_failure")),
+        shell=scenario_cfg.get("shell", DEFAULT_SHELL),
     )
 
 
@@ -141,7 +150,7 @@ def run_hyperfine(
 ) -> list[dict[str, Any]]:
     cmd = [
         "hyperfine",
-        "--shell=none",
+        f"--shell={scenario.shell}",
         "--style", "basic",
         "--metrics", "time_wall_clock",
         "--warmup", str(settings.get("warmup", DEFAULT_WARMUP)),
@@ -153,7 +162,13 @@ def run_hyperfine(
     for command in scenario.commands:
         cmd.extend(["-n", command.product, command.line])
 
-    subprocess.run(cmd, env=env, check=True)
+    with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8") as proc:
+        # drop blank separator lines between benchmarks
+        for line in proc.stdout:
+            if line.strip():
+                print(line, end="")
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
     with export_path.open(encoding="utf-8") as f:
         return json.load(f)["results"]
 
