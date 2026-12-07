@@ -4,5 +4,6 @@
 args:
   azclips: "--help"
   azure-cli: "--help"
+  azure-cli-2.82.0: "--help"
   aws-cli: "help"
   gcloud-cli: "--help"

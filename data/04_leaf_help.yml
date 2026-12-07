@@ -4,5 +4,6 @@
 args:
   azclips: "vm create --help"
   azure-cli: "vm create --help"
+  azure-cli-2.82.0: "vm create --help"
   aws-cli: "ec2 run-instances help"
   gcloud-cli: "compute instances create --help"

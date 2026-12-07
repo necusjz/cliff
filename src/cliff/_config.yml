@@ -20,6 +20,10 @@ products:
       # disable colors via its own switch
       AZURE_CORE_NO_COLOR: "true"
 
+  azure-cli-2.82.0:
+    # pinned in own venv by workflow and shares azure-cli env since env is global
+    bin: "~/.local/share/azure-cli-2.82.0/bin/az"
+
   aws-cli:
     bin: "aws"
     env:

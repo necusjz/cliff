@@ -55,12 +55,21 @@ jobs:
             | bash -s -- --archive "$RUNNER_TEMP"/azcli-*-linux-x64.tar.gz
           "$HOME/.local/share/azcli/az" config set --key telemetry.enabled --value false
 
+      - name: Install azure-cli 2.82.0
+        # separate venv so pinned version never clashes with preinstalled az
+        # path must match src/cliff/_config.yml
+        run: |
+          venv="$HOME/.local/share/azure-cli-2.82.0"
+          python -m venv "$venv"
+          "$venv/bin/pip" install --quiet azure-cli==2.82.0
+
       # cloud clis come preinstalled on ubuntu runner
       - name: Verify installed CLIs
         run: |
           hyperfine --version
           "$HOME/.local/share/azcli/az" --version
           az --version | head -n 1
+          "$HOME/.local/share/azure-cli-2.82.0/bin/az" --version | head -n 1
           aws --version
           command -v aws_completer
           gcloud --version | head -n 1

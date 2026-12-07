@@ -4,5 +4,6 @@
 args:
   azclips: "version"
   azure-cli: "version"
+  azure-cli-2.82.0: "version"
   aws-cli: "--version"
   gcloud-cli: "version"
