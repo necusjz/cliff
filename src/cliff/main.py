@@ -22,10 +22,11 @@ from typing import Any
 import yaml
 
 PACKAGE_DIR = Path(__file__).resolve().parent
+# scenarios and data live in repo so package must be installed editable
 ROOT_DIR = PACKAGE_DIR.parents[1]
 CONFIG_PATH = PACKAGE_DIR / "_config.yml"
-SCENARIOS_DIR = ROOT_DIR / "scenarios"
-CSV_PATH = ROOT_DIR / "data" / "benchmark_result.csv"
+DATA_DIR = ROOT_DIR / "data"
+CSV_PATH = DATA_DIR / "benchmark_result.csv"
 
 DEFAULT_WARMUP = 3
 DEFAULT_MIN_RUNS = 10
@@ -76,11 +77,11 @@ def load_yaml(path: Path) -> dict[str, Any]:
         return yaml.safe_load(f) or {}
 
 
-def load_scenarios(scenarios_dir: Path) -> list[dict[str, Any]]:
+def load_scenarios(data_dir: Path) -> list[dict[str, Any]]:
     """load one scenario per yaml file in file name order with id taken from file name"""
     return [
         {**load_yaml(path), "id": path.stem}
-        for path in sorted(scenarios_dir.glob("*.yml"))
+        for path in sorted(data_dir.glob("*.yml"))
     ]
 
 
@@ -266,7 +267,7 @@ def main() -> None:
         raise SystemExit("❌ No installed products found, abort.")
 
     settings = config.get("settings") or {}
-    records = run_scenarios(load_scenarios(SCENARIOS_DIR), settings, products, env)
+    records = run_scenarios(load_scenarios(DATA_DIR), settings, products, env)
     if not records:
         raise SystemExit("❌ No benchmark results collected.")
 

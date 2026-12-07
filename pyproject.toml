@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cliff"
+dynamic = ["version"]
+description = "Benchmark startup and command latency of cloud CLIs with hyperfine"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "necusjz" }]
+# name is taken on pypi so pypi rejects any accidental upload
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.12"
+dependencies = [
+    "PyYAML~=6.0",
+]
+
+[project.urls]
+Repository = "https://github.com/necusjz/cliff"
+
+[project.scripts]
+cliff = "cliff.main:main"
+
+[tool.hatch.version]
+path = "src/cliff/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cliff"]

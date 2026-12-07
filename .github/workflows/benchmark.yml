@@ -31,9 +31,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: pyproject.toml
 
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
+      - name: Install cliff
+        run: pip install -e .
 
       - name: Install hyperfine
         run: |
@@ -65,7 +66,7 @@ jobs:
           gcloud --version | head -n 1
 
       - name: Run benchmark
-        run: python src/cliff/main.py
+        run: cliff
 
       - name: Commit and push results
         run: |
