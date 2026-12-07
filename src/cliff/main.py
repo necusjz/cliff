@@ -21,8 +21,10 @@ from typing import Any
 
 import yaml
 
-ROOT_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = ROOT_DIR / "_config.yml"
+PACKAGE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = PACKAGE_DIR.parents[1]
+CONFIG_PATH = PACKAGE_DIR / "_config.yml"
+SCENARIOS_DIR = ROOT_DIR / "scenarios"
 CSV_PATH = ROOT_DIR / "data" / "benchmark_result.csv"
 
 DEFAULT_WARMUP = 3
@@ -69,9 +71,17 @@ class Record:
     max_ms: float
 
 
-def load_config(path: Path) -> dict[str, Any]:
+def load_yaml(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return yaml.safe_load(f) or {}
+
+
+def load_scenarios(scenarios_dir: Path) -> list[dict[str, Any]]:
+    """load one scenario per yaml file in file name order with id taken from file name"""
+    return [
+        {**load_yaml(path), "id": path.stem}
+        for path in sorted(scenarios_dir.glob("*.yml"))
+    ]
 
 
 def build_env(config: dict[str, Any]) -> dict[str, str]:
@@ -164,13 +174,7 @@ def run_hyperfine(
     for command in scenario.commands:
         cmd.extend(["-n", command.product, command.line])
 
-    with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8") as proc:
-        # drop blank separator lines between benchmarks
-        for line in proc.stdout:
-            if line.strip():
-                print(line, end="")
-    if proc.returncode:
-        raise subprocess.CalledProcessError(proc.returncode, cmd)
+    subprocess.run(cmd, env=env, check=True)
     with export_path.open(encoding="utf-8") as f:
         return json.load(f)["results"]
 
@@ -202,17 +206,17 @@ def log_group(title: str) -> Iterator[None]:
 
 
 def run_scenarios(
-    config: dict[str, Any],
+    scenarios_cfg: list[dict[str, Any]],
+    settings: dict[str, Any],
     products: dict[str, Product],
     env: dict[str, str],
 ) -> list[Record]:
-    settings = config.get("settings") or {}
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     host_os = f"{platform.system()}-{platform.machine()}"
     records = []
 
     with tempfile.TemporaryDirectory() as tmp_dir:
-        for scenario_cfg in config["scenarios"]:
+        for scenario_cfg in scenarios_cfg:
             scenario = build_scenario(scenario_cfg, products)
             if not scenario.commands:
                 continue
@@ -254,14 +258,15 @@ def append_csv(records: list[Record], path: Path) -> None:
 def main() -> None:
     # windows console defaults to legacy codepage which cannot print emoji
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
-    config = load_config(CONFIG_PATH)
+    config = load_yaml(CONFIG_PATH)
     env = build_env(config)
 
     products = discover_products(config["products"], env)
     if not products:
         raise SystemExit("❌ No installed products found, abort.")
 
-    records = run_scenarios(config, products, env)
+    settings = config.get("settings") or {}
+    records = run_scenarios(load_scenarios(SCENARIOS_DIR), settings, products, env)
     if not records:
         raise SystemExit("❌ No benchmark results collected.")
 

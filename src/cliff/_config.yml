@@ -1,0 +1,41 @@
+settings:
+  warmup: 3
+  min_runs: 10
+  env:
+    # disable ansi colors so terminal detection does not affect timing
+    NO_COLOR: "1"
+
+products:
+  azclips:
+    bin: "~/.local/share/azcli/az"
+    # telemetry has no env var so workflow disables it via config file
+
+  azure-cli:
+    bin: "az"
+    env:
+      # stop telemetry upload to avoid extra startup io
+      AZURE_CORE_COLLECT_TELEMETRY: "false"
+      # suppress survey message
+      AZURE_CORE_SURVEY_MESSAGE: "false"
+      # disable colors via its own switch
+      AZURE_CORE_NO_COLOR: "true"
+
+  aws-cli:
+    bin: "aws"
+    env:
+      # disable pager so output never goes to less
+      AWS_PAGER: ""
+
+  gcloud-cli:
+    bin: "gcloud"
+    env:
+      # stop usage reporting to avoid extra startup io
+      CLOUDSDK_CORE_DISABLE_USAGE_REPORTING: "true"
+      # skip background check for component updates
+      CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK: "true"
+      # keep non-interactive so it never waits on prompt
+      CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+      # suppress random survey prompt
+      CLOUDSDK_SURVEY_DISABLE_PROMPTS: "true"
+      # disable colors since it ignores NO_COLOR
+      CLOUDSDK_CORE_DISABLE_COLOR: "true"

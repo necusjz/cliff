@@ -1,0 +1,8 @@
+# file name without extension becomes scenario id and files run in name order
+# args per product is one command or a list whose results are averaged
+
+args:
+  azclips: "version"
+  azure-cli: "version"
+  aws-cli: "--version"
+  gcloud-cli: "version"

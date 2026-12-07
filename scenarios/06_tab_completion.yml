@@ -1,0 +1,12 @@
+# file name without extension becomes scenario id and files run in name order
+# args per product is one command or a list whose results are averaged
+
+# candidates after typing service name then pressing tab
+# bash needed since argcomplete and gcloud write candidates to fd 8
+# {bin} marks where binary goes otherwise binary is prepended
+shell: "bash"
+args:
+  azclips: "{bin} --completion-candidates vm"
+  azure-cli: "_ARGCOMPLETE=1 COMP_TYPE=9 COMP_LINE='az vm ' COMP_POINT=6 {bin} 8>/dev/null"
+  aws-cli: "COMP_LINE='aws ec2 ' COMP_POINT=8 {bin}_completer"
+  gcloud-cli: "_ARGCOMPLETE=1 COMP_TYPE=9 COMP_LINE='gcloud compute ' COMP_POINT=15 {bin} 8>/dev/null"

@@ -43,7 +43,7 @@ jobs:
           rm "${deb}"
 
       - name: Install azclips
-        # installs to ~/.local/share/azcli/az to match _config.yml
+        # installs to ~/.local/share/azcli/az to match src/cliff/_config.yml
         # download via authenticated gh since anonymous api hits rate limit on shared runners
         # azclips has no env var for telemetry so disable it via config file
         env:
@@ -65,7 +65,7 @@ jobs:
           gcloud --version | head -n 1
 
       - name: Run benchmark
-        run: python run.py
+        run: python src/cliff/main.py
 
       - name: Commit and push results
         run: |
