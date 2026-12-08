@@ -3,10 +3,8 @@ name: Cloud CLI Benchmark
 on:
   workflow_dispatch:
   schedule:
-    # every day 09:30 et
-    # cron: "30 9 * * *"
-    # timezone: "America/New_York"
-    - cron: "30 * * * *"
+    - cron: "29 * * * *"
+      timezone: "America/New_York"
 
 permissions:
   contents: write
