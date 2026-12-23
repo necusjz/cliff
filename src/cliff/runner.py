@@ -74,6 +74,35 @@ def average_ms(stats_list: list[dict[str, float]], key: str) -> float:
     return round(statistics.fmean(stats.get(key) or 0 for stats in stats_list) * 1000, 2)
 
 
+def build_records(
+    scenario: Scenario,
+    results: list[dict[str, Any]],
+    products: dict[str, Product],
+    timestamp: str,
+    host_os: str,
+) -> list[Record]:
+    """merge results of each product into one record"""
+    stats_by_product = defaultdict(list)
+    # hyperfine keeps results in same order as commands
+    for command, result in zip(scenario.commands, results, strict=True):
+        stats_by_product[command.product].append(parse_stats(result))
+
+    return [
+        Record(
+            timestamp=timestamp,
+            host_os=host_os,
+            scenario=scenario.id,
+            product=product,
+            cli_version=products[product].version,
+            mean_ms=average_ms(stats_list, "mean"),
+            stddev_ms=average_ms(stats_list, "stddev"),
+            min_ms=average_ms(stats_list, "min"),
+            max_ms=average_ms(stats_list, "max"),
+        )
+        for product, stats_list in stats_by_product.items()
+    ]
+
+
 @contextmanager
 def log_group(title: str) -> Iterator[None]:
     """print title and fold output into group on github actions"""
@@ -109,23 +138,7 @@ def run_scenarios(
             with log_group(f"{icon} Running [{scenario.id}] ..."):
                 results = run_hyperfine(scenario, settings, export_path, env)
 
-            stats_by_product = defaultdict(list)
-            # hyperfine keeps results in same order as commands
-            for command, result in zip(scenario.commands, results, strict=True):
-                stats_by_product[command.product].append(parse_stats(result))
-
-            for product, stats_list in stats_by_product.items():
-                records.append(Record(
-                    timestamp=timestamp,
-                    host_os=host_os,
-                    scenario=scenario.id,
-                    product=product,
-                    cli_version=products[product].version,
-                    mean_ms=average_ms(stats_list, "mean"),
-                    stddev_ms=average_ms(stats_list, "stddev"),
-                    min_ms=average_ms(stats_list, "min"),
-                    max_ms=average_ms(stats_list, "max"),
-                ))
+            records.extend(build_records(scenario, results, products, timestamp, host_os))
     return records
 
 

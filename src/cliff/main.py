@@ -30,6 +30,8 @@ def main() -> None:
     products = discover_products(config["products"], env)
     if not products:
         raise SystemExit("❌ No installed products found, abort.")
+    # single space survives log viewers that hide empty lines
+    print(" ")
 
     settings = config.get("settings") or {}
     scenarios_cfg = load_scenarios(DATA_DIR) + load_scenarios(CUSTOM_DIR, custom=True)

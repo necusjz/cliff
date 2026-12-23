@@ -1,8 +1,6 @@
 # file name without extension becomes scenario id and files run in name order
 # args per product is a list of commands whose results are averaged
 
-# also run with cold page cache as separate scenario with _cold suffix
-cold: true
 args:
   azclips:
     - "vm --help"
