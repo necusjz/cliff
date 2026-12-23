@@ -26,7 +26,11 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = PACKAGE_DIR.parents[1]
 CONFIG_PATH = PACKAGE_DIR / "_config.yml"
 DATA_DIR = ROOT_DIR / "data"
+CUSTOM_DIR = DATA_DIR / "custom"
 CSV_PATH = DATA_DIR / "benchmark_result.csv"
+
+# prefix keeps custom ids distinct from built-in ones in logs and csv
+CUSTOM_PREFIX = "custom/"
 
 DEFAULT_WARMUP = 3
 DEFAULT_MIN_RUNS = 10
@@ -77,12 +81,17 @@ def load_yaml(path: Path) -> dict[str, Any]:
         return yaml.safe_load(f) or {}
 
 
-def load_scenarios(data_dir: Path) -> list[dict[str, Any]]:
+def load_scenarios(data_dir: Path, id_prefix: str = "") -> list[dict[str, Any]]:
     """load one scenario per yaml file in file name order with id taken from file name"""
     return [
-        {**load_yaml(path), "id": path.stem}
+        {**load_yaml(path), "id": f"{id_prefix}{path.stem}"}
         for path in sorted(data_dir.glob("*.yml"))
     ]
+
+
+def scenario_title(scenario_id: str) -> str:
+    icon = "🧪" if scenario_id.startswith(CUSTOM_PREFIX) else "🚀"
+    return f"{icon} Running [{scenario_id}] ..."
 
 
 def build_env(config: dict[str, Any]) -> dict[str, str]:
@@ -222,8 +231,8 @@ def run_scenarios(
             if not scenario.commands:
                 continue
 
-            export_path = Path(tmp_dir) / f"hf_{scenario.id}.json"
-            with log_group(f"🚀 Running [{scenario.id}] ..."):
+            export_path = Path(tmp_dir) / f"hf_{scenario.id.replace('/', '_')}.json"
+            with log_group(scenario_title(scenario.id)):
                 results = run_hyperfine(scenario, settings, export_path, env)
 
             stats_by_product = defaultdict(list)
@@ -267,7 +276,8 @@ def main() -> None:
         raise SystemExit("❌ No installed products found, abort.")
 
     settings = config.get("settings") or {}
-    records = run_scenarios(load_scenarios(DATA_DIR), settings, products, env)
+    scenarios_cfg = load_scenarios(DATA_DIR) + load_scenarios(CUSTOM_DIR, CUSTOM_PREFIX)
+    records = run_scenarios(scenarios_cfg, settings, products, env)
     if not records:
         raise SystemExit("❌ No benchmark results collected.")
 
