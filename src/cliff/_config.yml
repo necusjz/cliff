@@ -15,6 +15,10 @@ products:
     env:
       # stop telemetry upload to avoid extra startup io
       AZURE_CORE_COLLECT_TELEMETRY: "false"
+      # skip per-command log file that is on by default
+      AZURE_LOGGING_ENABLE_LOG_FILE: "false"
+      # hide progress bar of long-running operations
+      AZURE_CORE_DISABLE_PROGRESS_BAR: "true"
       # suppress survey message
       AZURE_CORE_SURVEY_MESSAGE: "false"
       # disable colors via its own switch
@@ -29,12 +33,16 @@ products:
     env:
       # disable pager so output never goes to less
       AWS_PAGER: ""
+      # skip session id collection that writes to local sqlite db
+      AWS_CLI_SESSION_ID_DISABLED: "true"
 
   gcloud-cli:
     bin: "gcloud"
     env:
       # stop usage reporting to avoid extra startup io
       CLOUDSDK_CORE_DISABLE_USAGE_REPORTING: "true"
+      # skip per-command log file that is on by default
+      CLOUDSDK_CORE_DISABLE_FILE_LOGGING: "true"
       # skip background check for component updates
       CLOUDSDK_COMPONENT_MANAGER_DISABLE_UPDATE_CHECK: "true"
       # keep non-interactive so it never waits on prompt
